@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>University MCQ Exam Portal</title>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial;
+  min-height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  background:linear-gradient(-45deg,#4e73df,#1cc88a,#36b9cc,#858796);
+  background-size:400% 400%;
+  animation:bg 10s ease infinite;
+}
+@keyframes bg{
+  0%{background-position:0 50%}
+  50%{background-position:100% 50%}
+  100%{background-position:0 50%}
+}
+
+.container{
+  background:#fff;
+  padding:25px;
+  border-radius:12px;
+  box-shadow:0 12px 30px rgba(0,0,0,.25);
+  width:380px;
+  max-width:95%;
+}
+.full{width:95%;max-width:900px}
+.hidden{display:none}
+
+h1,h2{text-align:center}
+
+input{
+  width:100%;
+  padding:10px;
+  margin:8px 0;
+  border-radius:6px;
+  border:1px solid #ccc;
+}
+
+.input-box{position:relative}
+.eye{
+  position:absolute;
+  right:10px;
+  top:50%;
+  transform:translateY(-50%);
+  cursor:pointer;
+}
+
+button{
+  width:100%;
+  padding:10px;
+  margin-top:10px;
+  border:none;
+  border-radius:6px;
+  background:#4e73df;
+  color:white;
+  cursor:pointer;
+}
+button:hover{background:#2e59d9}
+
+.link{text-align:center;color:#4e73df;cursor:pointer}
+
+.timer{text-align:right;color:red;font-weight:bold}
+
+.question-box{
+  background:#f5f7fb;
+  padding:20px;
+  border-radius:10px;
+  margin-top:10px;
+}
+.option{
+  padding:10px;
+  margin:6px 0;
+  background:#fff;
+  border-radius:6px;
+  cursor:pointer;
+  border:2px solid transparent;
+}
+.option.selected{
+  border-color:#4e73df;
+  background:#e8ecff;
+}
+
+.btn-row{display:flex;gap:10px}
+
+.answer{
+  background:#f2f2f2;
+  padding:8px;
+  margin:6px 0;
+  border-radius:6px;
+}
+.correct{color:green;font-weight:bold}
+.wrong{color:red;font-weight:bold}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div class="container" id="loginPage">
+<h1>Login</h1>
+<input id="loginUser" placeholder="Username">
+<div class="input-box">
+  <input id="loginPass" type="password" placeholder="Password">
+  <span class="eye" onclick="togglePass('loginPass')">👁</span>
+</div>
+<button onclick="login()">Login</button>
+<p class="link" onclick="show('registerPage')">Create account</p>
+</div>
+
+<!-- REGISTER -->
+<div class="container hidden" id="registerPage">
+<h1>Register</h1>
+<input id="regUser" placeholder="Username">
+<div class="input-box">
+  <input id="regPass" type="password" placeholder="Password">
+  <span class="eye" onclick="togglePass('regPass')">👁</span>
+</div>
+<button onclick="register()">Register</button>
+<p class="link" onclick="show('loginPage')">Back</p>
+</div>
+
+<!-- EXAM -->
+<div class="container hidden full" id="examPage">
+<h2>MCQ Exam</h2>
+<div class="timer">Time Left: <span id="time">05:00</span></div>
+<div id="progress"></div>
+
+<div class="question-box">
+  <h3 id="questionText"></h3>
+  <div id="options"></div>
+</div>
+
+<div class="btn-row">
+  <button onclick="prevQ()">Previous</button>
+  <button onclick="nextQ()">Next</button>
+</div>
+
+<button onclick="submitExam()">Submit Exam</button>
+</div>
+
+<!-- RESULT -->
+<div class="container hidden" id="resultPage">
+<h1>Result</h1>
+<p id="resultText"></p>
+<button onclick="logout()">Logout</button>
+</div>
+
+<!-- ADMIN -->
+<div class="container hidden full" id="adminPage">
+<h1>Admin Dashboard</h1>
+<button onclick="exportCSV()">Export CSV</button>
+<button onclick="clearResults()">Clear Results</button>
+<div id="adminResults"></div>
+<button onclick="logout()">Logout</button>
+</div>
+
+<script>
+/* ===== STORAGE ===== */
+const USERS="exam_users";
+const RESULTS="exam_results";
+if(!localStorage.getItem(USERS)) localStorage.setItem(USERS,"{}");
+if(!localStorage.getItem(RESULTS)) localStorage.setItem(RESULTS,"[]");
+
+/* ===== QUESTIONS ===== */
+const QUESTIONS=[
+{q:"HTML stands for?",o:["Hyper Text Markup Language","High Text","None","Link"],a:0},
+{q:"CSS used for?",o:["Styling","Logic","Database","Server"],a:0},
+{q:"Python is a?",o:["Programming Language","Browser","Protocol","Hardware"],a:0}
+];
+
+let currentUser="",idx=0,answers=new Array(QUESTIONS.length).fill(-1);
+
+/* ===== UTIL ===== */
+function show(id){
+ document.querySelectorAll(".container").forEach(c=>c.classList.add("hidden"));
+ document.getElementById(id).classList.remove("hidden");
+}
+function togglePass(id){
+ let i=document.getElementById(id);
+ i.type=i.type==="password"?"text":"password";
+}
+
+/* ===== REGISTER ===== */
+function register(){
+ let u=JSON.parse(localStorage.getItem(USERS));
+ u[regUser.value]=regPass.value;
+ localStorage.setItem(USERS,JSON.stringify(u));
+ alert("Registered successfully");
+ show("loginPage");
+}
+
+/* ===== LOGIN ===== */
+function login(){
+ let u=loginUser.value,p=loginPass.value;
+ if(u==="admin"&&p==="admin123"){
+   show("adminPage");
+   loadAdmin();
+   return;
+ }
+ let users=JSON.parse(localStorage.getItem(USERS));
+ if(users[u]===p){
+   currentUser=u;
+   idx=0;
+   answers.fill(-1);
+   show("examPage");
+   loadQuestion();
+   startTimer();
+ }else alert("Invalid login");
+}
+
+/* ===== EXAM ===== */
+function loadQuestion(){
+ let q=QUESTIONS[idx];
+ questionText.innerText=`Q${idx+1}. ${q.q}`;
+ options.innerHTML="";
+ q.o.forEach((op,i)=>{
+   let d=document.createElement("div");
+   d.className="option"+(answers[idx]===i?" selected":"");
+   d.innerText=op;
+   d.onclick=()=>{answers[idx]=i;loadQuestion()};
+   options.appendChild(d);
+ });
+ progress.innerText=`Question ${idx+1} of ${QUESTIONS.length}`;
+}
+function nextQ(){if(idx<QUESTIONS.length-1){idx++;loadQuestion()}}
+function prevQ(){if(idx>0){idx--;loadQuestion()}}
+
+/* ===== TIMER ===== */
+let timeLeft=300,timer;
+function startTimer(){
+ timer=setInterval(()=>{
+   timeLeft--;
+   let m=Math.floor(timeLeft/60);
+   let s=timeLeft%60;
+   time.innerText=`${m}:${s.toString().padStart(2,"0")}`;
+   if(timeLeft<=0) submitExam();
+ },1000);
+}
+
+/* ===== SUBMIT ===== */
+function submitExam(){
+ clearInterval(timer);
+ let score=0,detail=[];
+ QUESTIONS.forEach((q,i)=>{
+   if(answers[i]===q.a) score++;
+   detail.push({
+     question:q.q,
+     chosen:answers[i]>-1?q.o[answers[i]]:"Not Answered",
+     correct:q.o[q.a]
+   });
+ });
+ let res=JSON.parse(localStorage.getItem(RESULTS));
+ res.push({user:currentUser,score,total:QUESTIONS.length,time:new Date().toLocaleString(),detail});
+ localStorage.setItem(RESULTS,JSON.stringify(res));
+ resultText.innerText=`Score: ${score}/${QUESTIONS.length}`;
+ show("resultPage");
+}
+
+/* ===== ADMIN ===== */
+function loadAdmin(){
+ let res=JSON.parse(localStorage.getItem(RESULTS));
+ adminResults.innerHTML="";
+ if(res.length===0){adminResults.innerHTML="<p>No results yet</p>";return;}
+ res.forEach(r=>{
+   let h=`<h3>${r.user} — ${r.score}/${r.total} (${r.time})</h3>`;
+   r.detail.forEach(a=>{
+     h+=`<div class="answer">
+     ${a.question}<br>
+     Correct: <span class="correct">${a.correct}</span><br>
+     Chosen: <span class="${a.correct===a.chosen?'correct':'wrong'}">${a.chosen}</span>
+     </div>`;
+   });
+   adminResults.innerHTML+=h+"<hr>";
+ });
+}
+
+/* ===== CSV EXPORT (FIXED) ===== */
+function exportCSV(){
+ let res=JSON.parse(localStorage.getItem(RESULTS));
+ if(res.length===0){alert("No results to export");return;}
+
+ let headers=["User","Score","Time"];
+ QUESTIONS.forEach((q,i)=>{
+   headers.push(`Q${i+1} Chosen`);
+   headers.push(`Q${i+1} Correct`);
+ });
+
+ let rows=[headers.join(",")];
+
+ res.forEach(r=>{
+   let row=[`"${r.user}"`,`"${r.score}/${r.total}"`,`"${r.time}"`];
+   r.detail.forEach(a=>{
+     row.push(`"${a.chosen}"`);
+     row.push(`"${a.correct}"`);
+   });
+   rows.push(row.join(","));
+ });
+
+ let blob=new Blob([rows.join("\n")],{type:"text/csv"});
+ let a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);
+ a.download="exam_results.csv";
+ a.click();
+}
+
+function clearResults(){
+ localStorage.setItem(RESULTS,"[]");
+ loadAdmin();
+}
+function logout(){location.reload()}
+</script>
+
+</body>
+</html>
